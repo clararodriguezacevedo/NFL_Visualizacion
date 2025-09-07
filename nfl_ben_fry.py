@@ -15,17 +15,30 @@ Original file is located at
 ## Modelo de Ben-Fry
 
 ### ETAPA 1 - ACQUIRE - Adquisición de datos 🗂️
+
+En esta primer etapa, nos encargamos de adquirir nuestros datos. En este caso utilizaremos tres datasets distintos, llamados:
+* **attendance**
+* **games**
+* **standings**
 """
 
 import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
 
-"""Adquirimos los datos de tres datasets distintos:"""
+"""Adquirimos los datos:"""
 
-attendance_df = pd.read_csv("/content/sample_data/attendance.csv") #TODO: CAMBIAR RUTA ARCHIVO
-games_df = pd.read_csv("/content/sample_data/games.csv")
-standings_df = pd.read_csv("/content/sample_data/standings.csv")
+attendance_df = pd.read_csv("https://raw.githubusercontent.com/clararodriguezacevedo/NFL_Visualizacion/refs/heads/main/attendance.csv") #TODO: CAMBIAR RUTA ARCHIVO
+games_df = pd.read_csv("https://raw.githubusercontent.com/clararodriguezacevedo/NFL_Visualizacion/refs/heads/main/games.csv")
+standings_df = pd.read_csv("https://raw.githubusercontent.com/clararodriguezacevedo/NFL_Visualizacion/refs/heads/main/standings.csv")
 
 """### ETAPA 2 - PARSE - Estructuración 🧱
+
+En esta segunda etapa, inspeccionamos el contenido de los distintos df:
+
+*   Vemos la estructura de cada uno
+*   Revisamos si tienen valores faltantes
+* Si tienen valores faltantes, definimos la razón
 
 ATTENDANCE:
 """
@@ -42,9 +55,15 @@ attendance_df.dtypes
 # Para ver si tiene filas con valores nulos
 print(attendance_df.shape)
 print(attendance_df.dropna().shape)
+print("\n")
 
 # Hay valores nulos, entonces vamos a determinar donde estan
+sns.heatmap(attendance_df.isnull(), cbar=False)
+plt.title('Mapa de calor de valores faltantes')
+plt.show()
+print("\n")
 print(attendance_df.isnull().sum())
+print("\n")
 
 # Los valores nulos estan todos en la columna weekly_attendance.
 # Esto tiene sentido, porque corresponde a 1/17 de las filas, es decir, 1/17 semanas de las temporadas.
@@ -77,6 +96,10 @@ print(games_df.shape)
 print(games_df.dropna().shape)
 
 # Hay valores nulos, entonces vamos a determinar donde estan
+sns.heatmap(games_df.isnull(), cbar=False)
+plt.title('Mapa de calor de valores faltantes')
+plt.show()
+print("\n")
 print(games_df.isnull().sum())
 
 # Estan todos en la columna que determina si el partido fue un empate, lo que significa que hubo pocos empates.
@@ -100,7 +123,10 @@ print(standings_df.dropna().shape)
 
 """### ETAPA 3 - FILTER - Filtrado 🧹
 
-Eliminar las filas y columnas no necesarias en cada df
+En esta etapa eliminamos las filas y columnas no necesarias en cada df:
+* Los df incluyen datos desde el año 2000. Entonces, para lograr una conclusión más significativa para nuestra pregunta, nos quedamos con los datos más recientes: de los años 2017, 2018 y 2019
+*   Eliminamos las columnas que no nos interesan, o que pueden ser calculadas a partir de otras columnas
+* Además, renombramos algunas columnas, para que representen más claramente, los datos que contienen
 """
 
 # Estas columnas totalizan la asistencia a traves de todas las semanas de la temporada
@@ -118,7 +144,7 @@ attendance_df = attendance_df[
     | (attendance_df["year"] == 2019)
 ]
 print(attendance_df.head())
-
+print("\n")
 
 # Estas variables no nos interesan o pueden ser calculadas usando otras variables (son redundantes)
 games_df = games_df.drop(
@@ -137,7 +163,8 @@ games_df = games_df.drop(
 games_df = games_df[
     (games_df["year"] == 2017) | (games_df["year"] == 2018) | (games_df["year"] == 2019)
 ]
-
+print(games_df.head())
+print("\n")
 
 # Estas variables no nos interesan o pueden ser calculadas usando otras variables (son redundantes)
 standings_df = standings_df.drop(
@@ -157,7 +184,8 @@ standings_df = standings_df[
     | (standings_df["year"] == 2018)
     | (standings_df["year"] == 2019)
 ]
-standings_df.head()
+print(standings_df.head())
+print("\n")
 
 # Renombrar algunas columnas en los df por claridad
 attendance_df = attendance_df.rename(
@@ -177,9 +205,14 @@ games_df = games_df[
 ]
 games_df = games_df.astype({"week": "int64"})
 
-"""### ETAPA 4 - MINING
+"""### ETAPA 4 - MINING - Unificacion del Dataframe 🔗
 
-Agregar capacidad y nombre de los estadios. A mano porque no es una cantidad tan grande de datos
+En esta etapa, aplicamos distintos métodos para enriquecer el dataframe:
+* Utilizamos merge para consolidar en un único dataframe la información proveniente de los tres dataframes trabajados previamente.
+* En este proceso volvemos a utilizar algunas tecnicas de filtrado, para ir limpiando el nuevo df: eliminando columnas duplicadas o renombrando columnas.
+* Integramos datos climáticos obtenidos mediante una API, añadiendo un factor clave que no estaba disponible en los datos originales pero que consideramos relevante para responder nuestra pregunta.
+
+Agregamos la capacidad y el nombre de los estadios. A mano porque no es una cantidad tan grande de datos.
 """
 
 stadium_names = {
@@ -284,6 +317,8 @@ stadium_regular_capacities = {
     "Rams": 77500,
     "Chargers": 27000,
 }
+
+"""A continuacion, comenzamos a consolidar el nuevo dataframe:"""
 
 ### ASISTENCIA A CADA PARTIDO
 
@@ -520,7 +555,7 @@ BaseURL = "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/ser
 
 # OBTENER API KEY HACIENDO UNA CUENTA GRATIS EN VISUAL CROSSING
 # Nosotras usamos los SECRETS de colab, que son el equivalente a las env variables o de entorno
-ApiKey = userdata.get('VISUAL_CROSSING_APIKEY')
+# ApiKey = userdata.get('VISUAL_CROSSING_APIKEY')
 UnitGroup = "metric"
 
 # JSON o CSV
@@ -570,11 +605,11 @@ def get_weather(row):
     condition = CSV_as_list[1][21]
     return condition
 
-csv_path = "/content/sample_data/nfl_games_attendance.csv"
-if os.path.exists(csv_path):
+csv_path = "https://raw.githubusercontent.com/clararodriguezacevedo/NFL_Visualizacion/refs/heads/main/nfl_games_attendance.csv"
+try:
     games_df = pd.read_csv(csv_path)
-    pass
-else:
+except Exception as e:
+    print(e)
     games_df["weather_condition"] = games_df.apply(get_weather, axis=1)
 
     # Parsear los resultados para achicar la cantidad de categorias
@@ -597,22 +632,17 @@ else:
 
 """### ETAPA 5 - REPRESENT - Visualización 📊
 
-Como afectan distintos factores a la audiencia de un partido?
+En esta etapa, nuestro objetivo es mostrar como afectan distintos factores a la audiencia de un partido de la NFL.
 
-Base: un scatterplot con la capacidad de un estadio en el eje X, y la asistencia a un partido en el eje Y (creemos que va a haber una asociacion lineal muy fuerte).
+Nuestra base será un scatterplot con la capacidad de un estadio en el eje X, y la asistencia a un partido en el eje Y (creemos que va a haber una asociacion lineal muy fuerte).
 
-Ademas, vamos a mostrar otras variables como el clima, la performance de ambos equipos que juegan el partido, y si es temporada o post-temporada.
+Ademas, vamos a mostrar otras variables como el clima, la performance de ambos equipos que juegan el partido, y si gano el local o el visitante.
 """
 
 df = pd.read_csv(csv_path)
 df.info()
 
-# ESTO ES PARA FILTRAR LOS DATOS DEL ESTADIO PROVSIONAL DE LOS CHARGERS, QUE ES MUY CHICO
-# SERIA COMO FILTRAR OUTLIERS, DESPUES LO PODEMOS HACER USANDO LA MEDIA Y DESVIACION STANDAR
-print("Valor de corte de outliers: ", df['stadium_max_capacity'].mean()-df['stadium_max_capacity'].std()*3)
-df = df[df['stadium_max_capacity'] >= df['stadium_max_capacity'].mean()-df['stadium_max_capacity'].std()*3]
-
-# Estas dos features son solo para graficar mas facil, pero no anaden nada de info
+# Estas dos features son solo para graficar mas facil, pero no agregan nada de info
 df["winner_type"] = df.apply(
     lambda row: "Home" if row["home_team_name"] in row["winner"] else "Away",
     axis=1
@@ -622,18 +652,16 @@ df["avg_team_performance"] = (
     (df["home_team_current_year_performance"] + df["away_team_current_year_performance"]) / 2
 )
 
-"""Plotting:"""
-
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
-plt.style.use("dark_background")
+plt.style.use("default")
 
 marker_map = {"Home": "o", "Away": "s"}
 color_map = {
-    'Cloudy': '#605F5E',
-    'Clear': '#247BA0',
-    'Rain': '#1D3461',
+    'Cloudy': '#CEB3AB',
+    'Clear': '#89937C',
+    'Rain': '#432818',
     'Snow': '#FB3640'
 }
 
@@ -647,14 +675,99 @@ for winner_type, marker in marker_map.items():
         c=subset["weather_condition"].map(color_map),
         s=subset["avg_team_performance"] * 60,
         alpha=0.75,
-        edgecolors="white",
+        edgecolors="black",
         linewidths=0.5,
         marker=marker,
         label=f"{winner_type} Winner"
     )
 
 max_cap = df["stadium_max_capacity"].max()
-plt.plot([55000, max_cap], [55000, max_cap], "#FB3640", linewidth=1.2, label="100% Capacity")
+plt.plot([25000, max_cap], [25000, max_cap], "#FB3640", linewidth=1.2, label="100% Capacity")
+
+plt.title(
+    "Asistencia a un partido de la NFL vs Capacidad del estadio\nClima, Rating de los Equipos & Ganador",
+    fontdict={"family": "DejaVu Sans", "color": "#100C08", "size": 18},
+    fontweight="bold",
+    pad=20
+)
+plt.xlabel("Capacidad Maxima del Estadio", fontsize=14, color="#100C08")
+plt.ylabel("Asistencia al partido", fontsize=14, color="#100C08")
+
+plt.grid(True, linestyle="--", alpha=0.3)
+for spine in plt.gca().spines.values():
+    spine.set_edgecolor("#7f8c8d")
+
+plt.tight_layout()
+plt.show()
+
+"""### ETAPA 6 - REFINING - Refinamiento visual 🎨
+
+En esta etapa final, mejoramos ciertos aspectos de la visualizacion:
+* Al tener un estadio, que es significativamente menor que los demas, dicidimos filtrar ese outlier, para que quede más clara la visualización
+* Traemos para adelante los datos de lluvia y nieve, para que resalten mas, ya que son datos que nos aportan información interesante
+* Agregamos las leyendas
+* Cambiamos los colores para que representen mejor la condicion climatica
+"""
+
+df = pd.read_csv(csv_path)
+df.info()
+
+# Filtramos los datos del estadio provisional de los chargers, el cual es muy chico.
+print("Valor de corte de outliers: ", df['stadium_max_capacity'].mean()-df['stadium_max_capacity'].std()*3)
+df = df[df['stadium_max_capacity'] >= df['stadium_max_capacity'].mean()-df['stadium_max_capacity'].std()*3]
+
+# Estas dos features son solo para graficar mas facil, pero no agregan nada de info
+df["winner_type"] = df.apply(
+    lambda row: "Home" if row["home_team_name"] in row["winner"] else "Away",
+    axis=1
+)
+
+df["avg_team_performance"] = (
+    (df["home_team_current_year_performance"] + df["away_team_current_year_performance"]) / 2
+)
+
+"""Plotting:"""
+
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.lines import Line2D
+
+plt.style.use("dark_background")
+
+marker_map = {"Home": "o", "Away": "s"}
+color_map = {
+    'Cloudy': '#718F94',
+    'Clear': '#247BA0',
+    'Rain': '#1D3461',
+    'Snow': '#A63D40'
+}
+
+plt.figure(figsize=(12, 8))
+
+z_map = {"Snow": 5, "Rain": 3, "Clear": 2} # Para resaltar los partidos con nieve o lluvia
+for winner_type, marker in marker_map.items():
+    for weather in ["Clear", "Cloudy", "Snow", "Rain"]:
+        subset = df[(df["winner_type"] == winner_type) & (df["weather_condition"] == weather)]
+        if not subset.empty:
+            z = z_map.get(weather, 1)
+            plt.scatter(
+                subset["stadium_max_capacity"],
+                subset["game_attendance"],
+                c=subset["weather_condition"].map(color_map),
+                s=subset["avg_team_performance"] * 60,
+                alpha=0.75,
+                edgecolors="white",
+                linewidths=0.5,
+                marker=marker,
+                label=f"{winner_type} Winner" if weather == "Clear/Cloudy" else None,
+                zorder=z
+            )
+
+max_cap = df["stadium_max_capacity"].max()
+plt.plot([55000, max_cap], [55000, max_cap], "#FB3640", linewidth=1.2, label="100% Capacity", zorder=4)
+
+y_ticks = np.arange(40000, df["stadium_max_capacity"].max() * 1.1, 5000)
+plt.yticks(y_ticks)
 
 plt.title(
     "Asistencia a un partido de la NFL vs Capacidad del estadio\nClima, Rating de los Equipos & Ganador",
@@ -674,6 +787,19 @@ weather_legend = [
            markerfacecolor=color, markersize=10)
     for cat, color in color_map.items()
 ]
+size_legend = [
+    Line2D([0], [0], marker="o", color="w", label="Rating bajo",
+           markerfacecolor="white", markersize=(30/10)),
+    Line2D([0], [0], marker="o", color="w", label="Rating medio",
+           markerfacecolor="white", markersize=(60/10)),
+    Line2D([0], [0], marker="o", color="w", label="Rating alto",
+           markerfacecolor="white", markersize=(100/10))
+]
+
+sos_legend = plt.legend(handles=size_legend, title="Rating de los Equipos",
+                        loc="center left", bbox_to_anchor=(1.02, 0.5))
+plt.gca().add_artist(sos_legend)
+
 winner_legend = [
     Line2D([0], [0], marker=marker, color="w", label=wt,
            markerfacecolor="white", markeredgecolor="white", markersize=10)
@@ -683,14 +809,34 @@ winner_legend = [
 first_legend = plt.legend(handles=weather_legend, title="Condicion Climatica",
                           loc="upper left", bbox_to_anchor=(1.02, 1))
 plt.gca().add_artist(first_legend)
+
 plt.legend(handles=winner_legend + [Line2D([0],[0], color="r", linestyle="--", label="100% de Capacidad")],
            title="Ganador / Referencia", loc="lower left", bbox_to_anchor=(1.02, 0))
 
 plt.tight_layout()
 plt.show()
 
-"""### ETAPA 6 - REFINING - Refinamiento visual 🎨"""
+"""## Conclusion:
+
+Finalmente, vamos a describir nuestra visualización y detallar las conclusiones que obtuvimos a  partir de ella, para responder nuestra pregunta inicial.
+
+Nuestro gráfico es de puntos: cada punto es un partido. El eje X representa la capacidad máxima del estadio y el eje Y la asistencia.
 
 
+La línea roja marca el estadio con su capacidad al 100%. Por esta razón, llama la atención la cantidad de puntos por sobre esta línea que hay. Sin embargo, esto se debe a la sobreventa, que indica que se venden más asientos que los que el estadio tiene declarados; sobre todo en estados medianos, donde la demanda supera a los asientos. Este punto, podría estudiarse más a fondo.
 
-"""## Conclusion:"""
+
+El color del punto indica el clima (despejado, nublado, lluvia o nieve), y su tamaño muestra qué tan atractivo era el partido (rating/performance). La forma distingue si ganó el local o el visitante.
+
+
+Con lluvia o nieve, la asistencia baja respecto de días despejados o nublados. Igualmente, si el rating es alto, hay una caída más chica: la gente va de todas formas.
+
+
+La mayoría de los partidos concentra entre 60.000 y 75.000 espectadores, incluso cuando el estadio permite mucho más. Notamos que los estadios con más de 90.000 lugares casi nunca se llenan. La capacidad funciona como un "techo".
+
+
+En conclusión, la asistencia no depende solo de la demanda, sino que depende de varios factores combinados: la capacidad que es un limitante (techo); el rating que empuja hacia arriba, a medida que crece; y el clima, que modera (en especial la lluvia o nieve) alejando un poco ese "techo".
+
+
+Así queda respondida nuestra pregunta de interés.
+"""
